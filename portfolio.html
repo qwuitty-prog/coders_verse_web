@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Arjun Varma · AI, business and content</title><link href="https://fonts.googleapis.com/css2?family=Mr+Dafoe&display=swap" rel="stylesheet">
+<title>Arjun Varma · AI, business and content</title><link href="https://fonts.googleapis.com/css2?family=Mr+Dafoe&display=swap" rel="stylesheet"><link href="https://fonts.googleapis.com/css2?family=Mr+Dafoe&display=swap" rel="stylesheet">
 <meta name="description" content="Arjun Varma, Mumbai. AI voice agents, content and social media.">
 <meta name="theme-color" content="#E4DED3">
 <script>if(!matchMedia("(prefers-reduced-motion: reduce)").matches&&"IntersectionObserver"in window&&Element.prototype.animate)document.documentElement.classList.add("anim")</script>
@@ -67,6 +67,9 @@ h1{font-size:clamp(25px,2.12vw,38px);font-weight:500;line-height:1.13;letter-spa
 .card .ph{position:relative;display:block;aspect-ratio:318/275;border-radius:2px;overflow:hidden;background-color:var(--stone);background-size:200% auto;background-repeat:no-repeat}
 .card .pill{position:absolute;right:12px;bottom:12px;background:#FBF8F3;color:#1B1815;font-size:12px;font-weight:500;line-height:1;padding:9px 13px 9px;border-radius:999px;box-shadow:0 1px 2px rgba(27,24,21,.12)}
 .card{cursor:pointer}
+.track{cursor:grab;user-select:none;-webkit-user-select:none}
+.track.swipe,.track.swipe *{touch-action:pan-y}
+.track.grab,.track.grab *{cursor:grabbing}
 
 .signoff{padding:62px 0 140px}
 .signoff .thanks{color:var(--body);font-size:clamp(14px,1.04vw,17px)}
@@ -100,6 +103,14 @@ h1{font-size:clamp(25px,2.12vw,38px);font-weight:500;line-height:1.13;letter-spa
   .signoff .thanks{font-size:15px}
   .sig{font-size:56px}
 }
+.card{perspective:900px}
+.card .in{display:block;position:relative;aspect-ratio:318/275;transform-style:preserve-3d;transition:transform .7s}
+.card.flipped .in{transform:rotateY(180deg)}
+.card .in>.ph,.card .bk{position:absolute;inset:0;backface-visibility:hidden;-webkit-backface-visibility:hidden}
+.card .bk{transform:rotateY(180deg);background:#1B1815;color:#E4DED3;border-radius:2px;padding:16px;display:flex;flex-direction:column;gap:8px;overflow:auto;font-size:clamp(12px,.95vw,16px);line-height:1.45}
+.card .bk a{display:inline-block;margin-top:8px;text-decoration:underline}
+.card:not(.flipped) .bk a{visibility:hidden}
+.ctas{flex-wrap:wrap}
 </style>
 </head>
 <body>
@@ -201,28 +212,92 @@ const REDUCED = matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 /* ---------- work slider: one card every 2.4 s, 0.9 s ease, infinite ---------- */
 (() => {
-  const projects = [
-    ["w1",0,"AI voice agent"],["w1",3,"Instagram content"],["w2",0,"YouTube handling"],
-    ["w1",1,"Video editing"],["w2",2,"AI tools"],["w1",2,"Social media handling"],
-    ["w2",1,"Communication"],["w2",3,"What's next"]
+  const cards = [
+    ["Voice calling agent", "My personal project, built completely with AI over many hours. I want to bring it to real estate and other companies.<br><a href='tel:+919004329806'>Call me about it</a>"],
+    ["Video editing", "I edit videos, and I share my journey as @with_arjunvarma."],
+    ["Social media", "I love making content about my journey, and I’ve handled many YouTube and Instagram accounts.<br><a href='https://www.instagram.com/with_arjunvarma' target='_blank' rel='noopener'>Visit my Instagram</a>"],
+    ["About me", "Arjun Varma, 23, Mumbai. Into AI, business, entrepreneurship and hustle. Working a job for now and building on the side.<br>Also: AI tools (Claude, ChatGPT) and communication."]
   ];
   const pos = ["0% 6%","100% 6%","0% 94%","100% 94%"];
   const track = document.getElementById("track");
-  projects.forEach(([sheet,q,name],i) => {
-    const a = document.createElement("a");
-    a.className = "card rv"; a.href = "https://instagram.com/with_arjunvarma"; a.target = "_blank"; a.rel = "noopener"; a.dataset.d = Math.min(i, 4) * 110; a.setAttribute("aria-label", `View project ${String(i+1).padStart(2,"0")}: ${name}`);
-    a.innerHTML = `<span class="idx">${String(i+1).padStart(2,"0")}</span><span class="ph" style="background-image:url('${img(sheet,1400)}');background-position:${pos[q]}"><span class="pill">See more</span></span>`;
-    track.appendChild(a);
+  (REDUCED ? cards : cards.concat(cards)).forEach(([name, text], n) => {
+    const i = n % cards.length;
+    const d = document.createElement("div");
+    d.className = "card rv"; d.dataset.d = i * 110; d.tabIndex = 0;
+    d.setAttribute("role", "button"); d.setAttribute("aria-expanded", "false");
+    d.innerHTML = '<span class="idx">0' + (i+1) + '</span><span class="in"><span class="ph" style="background-image:url(' + img("w1") + ');background-position:' + pos[i] + '"><span class="pill">Tap to flip</span></span><span class="bk"><b>' + name + '</b><span>' + text + '</span></span></span>';
+    const flip = e => { if (e.target.closest("a")) return; d.setAttribute("aria-expanded", d.classList.toggle("flipped")); };
+    d.addEventListener("click", flip);
+    d.addEventListener("keydown", e => { if ((e.key === "Enter" || e.key === " ") && e.target === d) { e.preventDefault(); flip(e); } });
+    if (n >= cards.length) { d.tabIndex = -1; d.setAttribute("aria-hidden", "true"); }
+    track.appendChild(d);
   });
-  if (REDUCED) { track.parentElement.style.overflowX = "auto"; return; }
-  const EASE = "cubic-bezier(.65,0,.35,1)", DUR = 900, EVERY = 2400;
-  let busy = false;
+  const rail = track.parentElement;
+  const DUR = 900, EVERY = 2400;
+  const ease = t => t < .5 ? 4*t*t*t : 1 - Math.pow(-2*t + 2, 3) / 2;
+  const stepW = () => track.children[0].getBoundingClientRect().width + parseFloat(getComputedStyle(track).columnGap || 17);
+  let x = 0, raf = 0, down = null, moved = false;
+
+  /* move the row, recycling cards from one end to the other */
+  function place(){
+    const w = stepW();
+    while (x <= -w) { track.appendChild(track.firstElementChild); x += w; if (down) down.x += w; }
+    while (x > 0) { track.prepend(track.lastElementChild); x -= w; if (down) down.x -= w; }
+    track.style.transform = `translateX(${x}px)`;
+  }
+  function glide(to, ms){
+    cancelAnimationFrame(raf);
+    const from = x, t0 = performance.now(), w = stepW();
+    let shift = 0;
+    const tick = now => {
+      const k = Math.min(1, (now - t0) / ms), before = from + (to - from) * ease(k) + shift;
+      x = before; place(); shift += x - before;
+      raf = k < 1 ? requestAnimationFrame(tick) : 0;
+      if (!raf && Math.abs(x + w) < 1) { x = -w; place(); }
+    };
+    raf = requestAnimationFrame(tick);
+  }
+
+  track.addEventListener("pointerdown", e => {
+    if (e.button !== 0 || (REDUCED && e.pointerType !== "mouse")) return;
+    cancelAnimationFrame(raf); raf = 0; moved = false;
+    down = {id:e.pointerId, px:e.clientX, x: REDUCED ? rail.scrollLeft : x, lastX:e.clientX, lastT:e.timeStamp, v:0};
+  });
+  addEventListener("pointermove", e => {
+    if (!down || e.pointerId !== down.id) return;
+    const dx = e.clientX - down.px;
+    if (!moved) {
+      if (Math.abs(dx) < 6) return;
+      moved = true; track.setPointerCapture(e.pointerId); track.classList.add("grab");
+    }
+    const dt = e.timeStamp - down.lastT;
+    if (dt > 0) down.v = (e.clientX - down.lastX) / dt;
+    down.lastX = e.clientX; down.lastT = e.timeStamp;
+    if (REDUCED) rail.scrollLeft = down.x - dx;
+    else { x = down.x + dx; place(); }
+  });
+  const release = e => {
+    if (!down || e.pointerId !== down.id) return;
+    const v = e.timeStamp - down.lastT > 80 ? 0 : down.v;
+    down = null; track.classList.remove("grab");
+    if (moved && document.activeElement && track.contains(document.activeElement)) document.activeElement.blur();
+    if (!REDUCED) {
+      const w = stepW();
+      if (x !== 0) glide(v < -.3 ? -w : v > .3 ? 0 : (x < -w/2 ? -w : 0), 450);
+    }
+    setTimeout(() => { moved = false; }, 0);
+  };
+  addEventListener("pointerup", release);
+  addEventListener("pointercancel", release);
+  /* a slide must not count as a tap */
+  track.addEventListener("click", e => { if (moved) { e.preventDefault(); e.stopPropagation(); } }, true);
+  track.addEventListener("dragstart", e => e.preventDefault());
+
+  if (REDUCED) { rail.style.overflowX = "auto"; return; }
+  track.classList.add("swipe");
   function step(){
-    if (busy || document.hidden) return; busy = true;
-    const first = track.children[0];
-    const dx = first.getBoundingClientRect().width + parseFloat(getComputedStyle(track).columnGap || 17);
-    const anim = track.animate([{transform:"translateX(0)"},{transform:`translateX(${-dx}px)`}],{duration:DUR,easing:EASE});
-    anim.onfinish = () => { track.appendChild(first); busy = false; };
+    if (down || raf || document.hidden || track.matches(":hover") || track.querySelector(".flipped, :focus")) return;
+    glide(x - stepW(), DUR);
   }
   setInterval(step, EVERY);
 })();
@@ -254,7 +329,13 @@ const REDUCED = matchMedia("(prefers-reduced-motion: reduce)").matches;
         } else rise(e.target);
       });
     }, {rootMargin:"0px 0px -8% 0px"});
-    document.querySelectorAll(".rv").forEach(el => io.observe(el));
+    document.querySelectorAll(".rv:not(.card)").forEach(el => io.observe(el));
+    const cardsIo = new IntersectionObserver(([e]) => {
+      if (!e.isIntersecting) return;
+      cardsIo.disconnect();
+      document.querySelectorAll(".card.rv").forEach(rise);
+    }, {rootMargin:"0px 0px -8% 0px"});
+    cardsIo.observe(document.querySelector(".work"));
     io.observe(sig);
   } catch (err) { root.classList.remove("anim"); }
 })();
